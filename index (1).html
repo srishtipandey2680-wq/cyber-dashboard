@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cyber Threat Dashboard</title>
+<style>
+  :root { --bg:#eef2f6; --card:#fff; --text:#172635; --accent:#155e75; --line:#c9d4de;
+          --high:#b42318; --mid:#8a5300; --good:#176b3a; color-scheme:light; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#14202b; --card:#1d2d3b; --text:#e6eef5; --accent:#67c5d9; --line:#38505f;
+            --high:#ff8a80; --mid:#f2bd5c; --good:#72d69a; color-scheme:dark; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Verdana, sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+  main { max-width:860px; margin:auto; padding:24px 16px; }
+  h1, h2 { color:var(--accent); }
+  section { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:16px; margin-bottom:20px; }
+  input, textarea, select { width:100%; padding:10px; font:inherit; color:var(--text);
+          background:var(--card); border:1px solid var(--line); border-radius:4px; margin-bottom:10px; }
+  button { padding:10px 16px; font:inherit; cursor:pointer; background:var(--accent); color:var(--card); border:0; border-radius:4px; }
+  details { border-top:1px solid var(--line); padding:10px 0; }
+  summary { cursor:pointer; font-weight:bold; }
+  .High { color:var(--high); } .Medium { color:var(--mid); } .Low { color:var(--good); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Cyber Threat Dashboard</h1>
+  <p>Learn five major threats and try two safety checks. Everything runs in your browser.</p>
+
+  <section>
+    <h2>Threats</h2>
+    <label for="search">Search</label>
+    <input id="search" placeholder="Try: phishing, cloud, password">
+    <label for="level">Risk level</label>
+    <select id="level">
+      <option value="All">All</option><option>High</option><option>Medium</option>
+    </select>
+    <div id="list"></div>
+    <small>Risk levels are simple examples for learning, not measured scores.</small>
+  </section>
+
+  <section>
+    <h2>Password strength check</h2>
+    <label for="pw">Type a made-up password, not a real one</label>
+    <input id="pw" type="password" autocomplete="off">
+    <p id="pwResult" aria-live="polite">Waiting for a password.</p>
+  </section>
+
+  <section>
+    <h2>Suspicious message check</h2>
+    <label for="msg">Paste a sample email or message</label>
+    <textarea id="msg" rows="4">URGENT! Your account is blocked. Click http://bit.ly/abc and share your OTP now.</textarea>
+    <button id="check">Check message</button>
+    <div id="msgResult" aria-live="polite"></div>
+  </section>
+</main>
+
+<script>
+const threats = [
+  { name:"AI-powered phishing", risk:"High", what:"Fake emails, voices or videos made with AI.",
+    example:"Arup deepfake video call fraud (2024)", fix:["Staff training","Multi-factor authentication","Verify payments by phone"] },
+  { name:"Ransomware-as-a-Service", risk:"High", what:"Criminals rent software that locks files for money.",
+    example:"Change Healthcare attack (2024)", fix:["Offline backups","Multi-factor authentication","Patching"] },
+  { name:"Cloud misconfiguration", risk:"High", what:"Wrong cloud settings let outsiders reach data.",
+    example:"Capital One breach (2019)", fix:["Least-privilege access","Configuration audits","Encryption"] },
+  { name:"IoT vulnerabilities", risk:"Medium", what:"Cameras, routers and smart devices get hacked.",
+    example:"Mirai botnet (2016)", fix:["Change default passwords","Update firmware","Separate network"] },
+  { name:"Zero-day exploits", risk:"High", what:"A flaw is attacked before a fix is available.",
+    example:"Microsoft SharePoint ToolShell (2025)", fix:["Zero Trust","Intrusion detection","Patch quickly when released"] }
+];
+
+const $ = id => document.getElementById(id);
+
+// 1. Show threats that match the search box and risk filter
+function showThreats() {
+  const word = $("search").value.toLowerCase();
+  const level = $("level").value;
+  const found = threats.filter(t =>
+    (level === "All" || t.risk === level) &&
+    JSON.stringify(t).toLowerCase().includes(word));
+  $("list").innerHTML = found.map(t => `
+    <details>
+      <summary>${t.name} <span class="${t.risk}">(${t.risk} risk)</span></summary>
+      <p>${t.what}<br><b>Real example:</b> ${t.example}</p>
+      <ul>${t.fix.map(f => `<li>${f}</li>`).join("")}</ul>
+    </details>`).join("") || "<p>No match. Try another word or risk level.</p>";
+}
+
+// 2. Give one point for each good password habit
+function checkPassword() {
+  const p = $("pw").value;
+  const rules = [
+    [p.length >= 12, "use 12 or more characters"],
+    [/[a-z]/.test(p) && /[A-Z]/.test(p), "mix capital and small letters"],
+    [/\d/.test(p), "add a number"],
+    [/[^A-Za-z0-9]/.test(p), "add a symbol"],
+    [!/password|1234|qwerty/i.test(p), "avoid common patterns"]
+  ];
+  const missing = rules.filter(r => !r[0]).map(r => r[1]);
+  const strength = missing.length === 0 ? "Low" : missing.length <= 2 ? "Medium" : "High";
+  const label = { Low:"Strong", Medium:"Fair", High:"Weak" }[strength];
+  $("pwResult").className = strength;
+  $("pwResult").textContent = !p ? "Waiting for a password."
+    : label + (missing.length ? ": " + missing.join(", ") + "." : ": passes all five checks.");
+}
+
+// 3. Look for common warning signs in a message
+function checkMessage() {
+  const text = $("msg").value;
+  if (!text.trim()) { $("msgResult").textContent = "Paste a message first."; return; }
+  const signs = [
+    [/urgent|immediately|now|blocked|suspended/i, "Creates urgency or fear"],
+    [/otp|password|pin|cvv/i, "Mentions secret information"],
+    [/bit\.ly|tinyurl|https?:\/\/\d+\./i, "Has a shortened or number-based link"],
+    [/http:\/\//i, "Link does not use HTTPS"],
+    [/winner|prize|lottery|free gift/i, "Offers a surprise reward"]
+  ];
+  const hits = signs.filter(s => s[0].test(text)).map(s => s[1]);
+  const risk = hits.length >= 3 ? "High" : hits.length ? "Medium" : "Low";
+  $("msgResult").innerHTML = `<p class="${risk}"><b>${risk} risk: ${hits.length} warning sign(s)</b></p>
+    <ul>${hits.map(h => `<li>${h}</li>`).join("")}</ul>
+    <p>This simple check can miss scams. Low risk does not mean safe.</p>`;
+}
+
+$("search").addEventListener("input", showThreats);
+$("level").addEventListener("change", showThreats);
+$("pw").addEventListener("input", checkPassword);
+$("check").addEventListener("click", checkMessage);
+showThreats();
+</script>
+</body>
+</html>
